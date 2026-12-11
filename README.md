@@ -19,8 +19,11 @@ You'll need an Airtable personal access token — [create one here](https://airt
   - Input parameters:
     - `baseId` (string, required): The ID of the Airtable base
     - `tableId` (string, required): The ID of the table to query
-    - `maxRecords` (number, optional): Maximum number of records to return. Defaults to 100.
+    - `view` (string, optional): Name or ID of a view to list records from
+    - `maxRecords` (number, optional): Maximum total records to return; omit to fetch all matching pages
     - `filterByFormula` (string, optional): Airtable formula to filter records
+    - `sort` (array, optional): Sort entries, each with a `field` and optional `direction` (`asc` or `desc`)
+    - `fields` (array of strings, optional): Exact field names or IDs to return; omit to include all fields
 
 - **search_records**
   - Search for records containing specific text
