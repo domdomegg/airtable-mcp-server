@@ -18,7 +18,7 @@ import {AirtableService} from './airtableService.js';
 
 // Deliberately committed readonly PAT, scoped to a single dummy table on a personal
 // Airtable account with only public test data. Not a leaked secret.
-const AIRTABLE_API_KEY = 'patOWFAxS6Qlz0koq.6b66b81180a54b007ddc96af1d59ef97f3402c81d02b5d32cfbd59e98d773f31';
+const AIRTABLE_API_KEY = 'patOWFAxS6Qlz0koq.da66976f632f46f5a2f341336b942a9bcaaece6bdc4e546a39360606865e0844';
 
 /**
  * Skips the test if the shared test account has used up Airtable's monthly API quota, as that says nothing
