@@ -52,7 +52,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
     needs: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write  # Required for creating GitHub releases
       id-token: write  # Required for MCP registry OIDC authentication
@@ -125,6 +125,9 @@ jobs:
       - name: Install MCP Publisher
         run: |
           curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz
+      # New versions can take a few minutes to appear on npm, and the registry rejects them until they do
+      - name: Wait for NPM
+        run: ./mcp-publisher wait-for-npm --timeout 10m
       - name: Login to MCP Registry
         run: ./mcp-publisher login github-oidc
       - name: Publish to MCP Registry
