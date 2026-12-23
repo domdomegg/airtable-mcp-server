@@ -1,5 +1,5 @@
 import {
-	describe, test, expect, beforeEach, afterEach, beforeAll, afterAll,
+	describe, test, expect, beforeEach, afterEach, beforeAll, type TestContext,
 } from 'vitest';
 import type {
 	CallToolResult,
@@ -9,9 +9,7 @@ import type {
 	ListToolsResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
-import {Client} from '@modelcontextprotocol/sdk/client/index.js';
-import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import {execSync, spawn} from 'node:child_process';
+import {execSync, spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -21,6 +19,17 @@ import {AirtableService} from './airtableService.js';
 // Deliberately committed readonly PAT, scoped to a single dummy table on a personal
 // Airtable account with only public test data. Not a leaked secret.
 const AIRTABLE_API_KEY = 'patOWFAxS6Qlz0koq.6b66b81180a54b007ddc96af1d59ef97f3402c81d02b5d32cfbd59e98d773f31';
+
+/**
+ * Skips the test if the shared test account has used up Airtable's monthly API quota, as that says nothing
+ * about whether our code works. Any other error still fails the test.
+ */
+function skipIfOverQuota(result: CallToolResult, context: TestContext): void {
+	const [content] = result.content;
+	if (result.isError && content?.type === 'text' && content.text.includes('PUBLIC_API_BILLING_LIMIT_EXCEEDED')) {
+		context.skip('Airtable test account is over its monthly API quota');
+	}
+}
 
 type MCPClient = {
 	sendRequest: <T>(message: JSONRPCRequest) => Promise<T>;
@@ -255,7 +264,7 @@ describe.each([
 			});
 		}, 30_000);
 
-		test('should list bases, tables, and records', async () => {
+		test('should list bases, tables, and records', async (context) => {
 			// First get bases
 			const basesResult = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
@@ -266,6 +275,7 @@ describe.each([
 					arguments: {},
 				},
 			});
+			skipIfOverQuota(basesResult, context);
 
 			expect(basesResult).toMatchObject({
 				content: [{
@@ -298,6 +308,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(tablesResult, context);
 
 			expect(tablesResult).toMatchObject({
 				content: [{
@@ -332,6 +343,7 @@ describe.each([
 						},
 					},
 				});
+				skipIfOverQuota(recordsResult, context);
 
 				expect(recordsResult).toMatchObject({
 					content: [{
@@ -354,7 +366,7 @@ describe.each([
 			}
 		}, 30_000);
 
-		test('should only return the requested fields when listing records', async () => {
+		test('should only return the requested fields when listing records', async (context) => {
 			const result = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
 				id: '1',
@@ -370,6 +382,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(result, context);
 
 			const {records} = JSON.parse(result.content[0]!.text as string);
 			expect(records.length).toBeGreaterThan(0);
@@ -378,7 +391,7 @@ describe.each([
 			}
 		}, 30_000);
 
-		test('should list comments on a record', async () => {
+		test('should list comments on a record', async (context) => {
 			const result = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
 				id: '1',
@@ -392,6 +405,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(result, context);
 
 			expect(result).toMatchObject({
 				content: [{
@@ -418,115 +432,17 @@ describe.each([
 	});
 });
 
-describe('HTTP transport stateless mode', () => {
-	let serverProcess: ReturnType<typeof spawn>;
-	const port = 39871;
-	const baseUrl = `http://localhost:${port}/mcp`;
+describe('unsupported transports', () => {
+	test('MCP_TRANSPORT=http exits with an error', () => {
+		execSync('npm run build', {stdio: 'inherit'});
 
-	beforeAll(async () => {
-		if (!existsSync('dist/main.js')) {
-			execSync('npm run build', {stdio: 'inherit'});
-		}
-
-		serverProcess = spawn('node', ['dist/main.js'], {
-			stdio: ['pipe', 'pipe', 'pipe'],
-			env: {
-				...process.env,
-				MCP_TRANSPORT: 'http',
-				PORT: String(port),
-				AIRTABLE_API_KEY,
-			},
+		const result = spawnSync('node', ['dist/main.js'], {
+			env: {...process.env, MCP_TRANSPORT: 'http', AIRTABLE_API_KEY},
+			encoding: 'utf8',
+			timeout: 10_000,
 		});
 
-		await new Promise<void>((resolve, reject) => {
-			const timer = setTimeout(() => {
-				reject(new Error('HTTP server did not start in time'));
-			}, 10_000);
-			serverProcess.stderr?.on('data', (data: Buffer) => {
-				if (data.toString().includes(`http://localhost:${port}/mcp`)) {
-					clearTimeout(timer);
-					resolve();
-				}
-			});
-			serverProcess.on('error', reject);
-		});
-	}, 30_000);
-
-	afterAll(async () => {
-		if (serverProcess && !serverProcess.killed) {
-			serverProcess.kill();
-			await new Promise<void>((resolve) => {
-				serverProcess.on('exit', () => {
-					resolve();
-				});
-			});
-		}
-	});
-
-	test('initialize must not return an mcp-session-id header', async () => {
-		const res = await fetch(baseUrl, {
-			method: 'POST',
-			headers: {
-				'content-type': 'application/json',
-				accept: 'application/json, text/event-stream',
-			},
-			body: JSON.stringify({
-				jsonrpc: '2.0',
-				id: 1,
-				method: 'initialize',
-				params: {
-					protocolVersion: '2024-11-05',
-					capabilities: {},
-					clientInfo: {name: 'test', version: '0.0.0'},
-				},
-			}),
-		});
-
-		expect(res.status).toBe(200);
-		// sessionIdGenerator: undefined puts the transport in stateless mode, so the
-		// SDK must not assign a session ID. If this header appears, the transport
-		// has been flipped to stateful and clients will need to track session IDs.
-		expect(res.headers.get('mcp-session-id')).toBeNull();
-	}, 15_000);
-
-	const withClient = async <T>(fn: (client: Client) => Promise<T>): Promise<T> => {
-		const client = new Client({name: 'test-http', version: '0.0.0'});
-		await client.connect(new StreamableHTTPClientTransport(new URL(baseUrl)));
-		try {
-			return await fn(client);
-		} finally {
-			await client.close();
-		}
-	};
-
-	test('lists tools over HTTP', async () => {
-		const result = await withClient(async (c) => c.listTools());
-		expect(result.tools.map((t) => t.name)).toContain('list_bases');
-	}, 15_000);
-
-	test('reads bases, tables, and records over HTTP', async () => {
-		await withClient(async (client) => {
-			const basesResult = await client.callTool({name: 'list_bases', arguments: {}});
-			const basesContent = basesResult.content as {type: string; text: string}[];
-			expect(basesContent[0]).toMatchObject({type: 'text', text: expect.any(String)});
-			const {bases} = JSON.parse(basesContent[0]!.text);
-			expect(bases.length).toBeGreaterThan(0);
-			const baseId = bases[0].id;
-
-			const tablesResult = await client.callTool({name: 'list_tables', arguments: {baseId}});
-			const tablesContent = tablesResult.content as {type: string; text: string}[];
-			const {tables} = JSON.parse(tablesContent[0]!.text);
-			expect(Array.isArray(tables)).toBe(true);
-
-			if (tables.length > 0) {
-				const recordsResult = await client.callTool({
-					name: 'list_records',
-					arguments: {baseId, tableId: tables[0].id, maxRecords: 5},
-				});
-				const recordsContent = recordsResult.content as {type: string; text: string}[];
-				const {records} = JSON.parse(recordsContent[0]!.text);
-				expect(Array.isArray(records)).toBe(true);
-			}
-		});
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('HTTP transport was removed');
 	}, 30_000);
 });
