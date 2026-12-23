@@ -1,5 +1,5 @@
 import {
-	describe, test, expect, beforeEach, afterEach, beforeAll,
+	describe, test, expect, beforeEach, afterEach, beforeAll, type TestContext,
 } from 'vitest';
 import type {
 	CallToolResult,
@@ -19,6 +19,17 @@ import {AirtableService} from './airtableService.js';
 // Deliberately committed readonly PAT, scoped to a single dummy table on a personal
 // Airtable account with only public test data. Not a leaked secret.
 const AIRTABLE_API_KEY = 'patOWFAxS6Qlz0koq.6b66b81180a54b007ddc96af1d59ef97f3402c81d02b5d32cfbd59e98d773f31';
+
+/**
+ * Skips the test if the shared test account has used up Airtable's monthly API quota, as that says nothing
+ * about whether our code works. Any other error still fails the test.
+ */
+function skipIfOverQuota(result: CallToolResult, context: TestContext): void {
+	const [content] = result.content;
+	if (result.isError && content?.type === 'text' && content.text.includes('PUBLIC_API_BILLING_LIMIT_EXCEEDED')) {
+		context.skip('Airtable test account is over its monthly API quota');
+	}
+}
 
 type MCPClient = {
 	sendRequest: <T>(message: JSONRPCRequest) => Promise<T>;
@@ -253,7 +264,7 @@ describe.each([
 			});
 		}, 30_000);
 
-		test('should list bases, tables, and records', async () => {
+		test('should list bases, tables, and records', async (context) => {
 			// First get bases
 			const basesResult = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
@@ -264,6 +275,7 @@ describe.each([
 					arguments: {},
 				},
 			});
+			skipIfOverQuota(basesResult, context);
 
 			expect(basesResult).toMatchObject({
 				content: [{
@@ -296,6 +308,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(tablesResult, context);
 
 			expect(tablesResult).toMatchObject({
 				content: [{
@@ -330,6 +343,7 @@ describe.each([
 						},
 					},
 				});
+				skipIfOverQuota(recordsResult, context);
 
 				expect(recordsResult).toMatchObject({
 					content: [{
@@ -352,7 +366,7 @@ describe.each([
 			}
 		}, 30_000);
 
-		test('should only return the requested fields when listing records', async () => {
+		test('should only return the requested fields when listing records', async (context) => {
 			const result = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
 				id: '1',
@@ -368,6 +382,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(result, context);
 
 			const {records} = JSON.parse(result.content[0]!.text as string);
 			expect(records.length).toBeGreaterThan(0);
@@ -376,7 +391,7 @@ describe.each([
 			}
 		}, 30_000);
 
-		test('should list comments on a record', async () => {
+		test('should list comments on a record', async (context) => {
 			const result = await client.sendRequest<CallToolResult>({
 				jsonrpc: '2.0',
 				id: '1',
@@ -390,6 +405,7 @@ describe.each([
 					},
 				},
 			});
+			skipIfOverQuota(result, context);
 
 			expect(result).toMatchObject({
 				content: [{
