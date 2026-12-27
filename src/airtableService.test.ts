@@ -335,6 +335,35 @@ describe('AirtableService', () => {
 				const secondCallUrl = mockFetch.mock.calls[1]?.[0] as string;
 				expect(secondCallUrl).toContain('view=viw123');
 			});
+
+			test('accepts a table name', async () => {
+				// Mock the getBaseSchema call to return fields for validation
+				mockFetch.mockResolvedValueOnce({
+					ok: true,
+					text: async () => Promise.resolve(JSON.stringify({
+						tables: [{
+							id: mockTableId,
+							name: 'Contacts',
+							primaryFieldId: 'fld1',
+							fields: [{id: 'fld1', name: 'Name', type: 'singleLineText'}],
+							views: [{id: 'viw1', name: 'Grid view', type: 'grid'}],
+						}],
+					})),
+				});
+
+				// Mock the listRecords call that searchRecords uses internally
+				mockFetch.mockResolvedValueOnce({
+					ok: true,
+					text: async () => Promise.resolve(JSON.stringify(mockResponse)),
+				});
+
+				const result = await service.searchRecords(mockBaseId, 'Contacts', 'test');
+
+				// Verify the second call (listRecords) uses the table ID
+				const secondCallUrl = mockFetch.mock.calls[1]?.[0] as string;
+				expect(secondCallUrl).toContain(`/v0/${mockBaseId}/${mockTableId}?`);
+				expect(result).toEqual(mockResponse.records);
+			});
 		});
 
 		describe('record operations', () => {

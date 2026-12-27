@@ -212,7 +212,7 @@ export class AirtableService implements IAirtableService {
 		view?: string,
 	): Promise<AirtableRecord[]> {
 		// Validate and get search fields
-		const searchFields = await this.validateAndGetSearchFields(baseId, tableId, fieldIds);
+		const {resolvedTableId, searchFields} = await this.validateAndGetSearchFields(baseId, tableId, fieldIds);
 
 		// Escape the search term to prevent formula injection
 		const escapedTerm = searchTerm.replace(/["\\]/g, '\\$&');
@@ -224,7 +224,7 @@ export class AirtableService implements IAirtableService {
 				.join(',')
 		})`;
 
-		return this.listRecords(baseId, tableId, {maxRecords, filterByFormula, view});
+		return this.listRecords(baseId, resolvedTableId, {maxRecords, filterByFormula, view});
 	}
 
 	async createComment(
@@ -296,9 +296,9 @@ export class AirtableService implements IAirtableService {
 		baseId: string,
 		tableId: string,
 		requestedFieldIds?: string[],
-	): Promise<string[]> {
+	): Promise<{resolvedTableId: string; searchFields: string[]}> {
 		const schema = await this.getBaseSchema(baseId);
-		const table = schema.tables.find((t) => t.id === tableId);
+		const table = schema.tables.find((t) => t.id === tableId || t.name === tableId);
 		if (!table) {
 			throw new Error(`Table ${tableId} not found in base ${baseId}`);
 		}
@@ -328,10 +328,10 @@ export class AirtableService implements IAirtableService {
 				throw new Error(`Invalid fields requested: ${invalidFields.join(', ')}`);
 			}
 
-			return requestedFieldIds;
+			return {resolvedTableId: table.id, searchFields: requestedFieldIds};
 		}
 
-		return searchableFields;
+		return {resolvedTableId: table.id, searchFields: searchableFields};
 	}
 
 	private async fetchFromAPI<T>(
