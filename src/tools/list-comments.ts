@@ -2,6 +2,7 @@ import type {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {z} from 'zod';
 import type {ToolContext} from './types.js';
 import {recordId} from './schemas.js';
+import {CommentReactionSchema} from '../types.js';
 import {jsonResult} from '../utils/response.js';
 
 const outputSchema = z.object({
@@ -16,6 +17,9 @@ const outputSchema = z.object({
 			name: z.string().optional(),
 		}),
 		parentCommentId: z.string().optional(),
+		// The text holds mentions as "@[usr...]", this map says who they are
+		mentioned: z.record(z.string(), z.unknown()).optional(),
+		reactions: z.array(CommentReactionSchema).optional(),
 	})),
 	offset: z.string().nullable(),
 });
