@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
-import type {Transport} from '@modelcontextprotocol/sdk/shared/transport.js';
 import {AirtableService} from './airtableService.js';
 import {createServer} from './index.js';
 
@@ -34,7 +33,7 @@ if (transport !== 'stdio') {
 	setupSignalHandlers(async () => server.close());
 
 	const stdioTransport = new StdioServerTransport();
-	await server.connect(stdioTransport as Transport);
+	await server.connect(stdioTransport);
 })().catch((error: unknown) => {
 	console.error(error);
 	process.exit(1);
