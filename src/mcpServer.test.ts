@@ -209,6 +209,26 @@ describe('AirtableMCPServer', () => {
 			});
 		});
 
+		test.each(['tbl1', 'Test Table'])('handles describe_table tool call with table ID or name: %s', async (tableId) => {
+			const response = await sendRequest({
+				jsonrpc: '2.0',
+				id: '1',
+				method: 'tools/call',
+				params: {
+					name: 'describe_table',
+					arguments: {
+						baseId: 'base1',
+						tableId,
+						detailLevel: 'tableIdentifiersOnly',
+					},
+				},
+			});
+
+			expect(response.result.structuredContent).toEqual({
+				table: {id: 'tbl1', name: 'Test Table'},
+			});
+		});
+
 		test('handles create_comment tool call', async () => {
 			const response = await sendRequest({
 				jsonrpc: '2.0',

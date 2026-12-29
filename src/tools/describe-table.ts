@@ -25,7 +25,7 @@ export function registerDescribeTable(server: McpServer, ctx: ToolContext): void
 		},
 		async (args) => {
 			const schema = await ctx.airtableService.getBaseSchema(args.baseId);
-			const table = schema.tables.find((t) => t.id === args.tableId);
+			const table = schema.tables.find((t) => t.id === args.tableId || t.name === args.tableId);
 
 			if (!table) {
 				throw new Error(`Table ${args.tableId} not found in base ${args.baseId}`);
