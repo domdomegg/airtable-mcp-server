@@ -201,6 +201,20 @@ describe('AirtableService', () => {
 				expect(url).toContain('sort%5B1%5D%5Bfield%5D=CreatedTime');
 				expect(url).toContain('sort%5B1%5D%5Bdirection%5D=desc');
 			});
+
+			test('URL-encodes a table name in the path', async () => {
+				mockFetch.mockResolvedValueOnce({
+					ok: true,
+					text: async () => Promise.resolve(JSON.stringify(mockResponse)),
+				});
+
+				await service.listRecords(mockBaseId, 'Q&A / Bugs #1?', {view: 'Grid view'});
+
+				expect(mockFetch).toHaveBeenCalledWith(
+					`${mockBaseUrl}/v0/${mockBaseId}/Q%26A%20%2F%20Bugs%20%231%3F?view=Grid+view`,
+					expect.any(Object),
+				);
+			});
 		});
 
 		describe('error handling', () => {
@@ -430,6 +444,30 @@ describe('AirtableService', () => {
 					}),
 				);
 				expect(result).toEqual([{id: mockRecordId}]);
+			});
+
+			test('URL-encodes a table name in record paths', async () => {
+				const tableName = 'Leads/2024 #1';
+				const encodedTableName = 'Leads%2F2024%20%231';
+				const mockRecord = {id: mockRecordId, fields: {name: 'Test'}};
+				mockFetch.mockResolvedValue({
+					ok: true,
+					text: async () => Promise.resolve(JSON.stringify(mockRecord)),
+				});
+
+				await service.getRecord(mockBaseId, tableName, mockRecordId);
+				await service.createRecord(mockBaseId, tableName, {name: 'Test'});
+
+				expect(mockFetch).toHaveBeenNthCalledWith(
+					1,
+					`${mockBaseUrl}/v0/${mockBaseId}/${encodedTableName}/${mockRecordId}`,
+					expect.any(Object),
+				);
+				expect(mockFetch).toHaveBeenNthCalledWith(
+					2,
+					`${mockBaseUrl}/v0/${mockBaseId}/${encodedTableName}`,
+					expect.objectContaining({method: 'POST'}),
+				);
 			});
 		});
 
