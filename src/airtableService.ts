@@ -90,7 +90,7 @@ export class AirtableService implements IAirtableService {
 
 			// eslint-disable-next-line no-await-in-loop
 			const response = await this.fetchFromAPI(
-				`/v0/${baseId}/${tableId}?${queryParams.toString()}`,
+				`/v0/${baseId}/${encodeURIComponent(tableId)}?${queryParams.toString()}`,
 				z.object({
 					records: z.array(AirtableRecordSchema),
 					offset: z.string().optional(),
@@ -106,14 +106,14 @@ export class AirtableService implements IAirtableService {
 
 	async getRecord(baseId: string, tableId: string, recordId: string): Promise<AirtableRecord> {
 		return this.fetchFromAPI(
-			`/v0/${baseId}/${tableId}/${recordId}`,
+			`/v0/${baseId}/${encodeURIComponent(tableId)}/${recordId}`,
 			AirtableRecordSchema,
 		);
 	}
 
 	async createRecord(baseId: string, tableId: string, fields: FieldSet): Promise<AirtableRecord> {
 		return this.fetchFromAPI(
-			`/v0/${baseId}/${tableId}`,
+			`/v0/${baseId}/${encodeURIComponent(tableId)}`,
 			AirtableRecordSchema,
 			{
 				method: 'POST',
@@ -128,7 +128,7 @@ export class AirtableService implements IAirtableService {
 		records: {id: string; fields: FieldSet}[],
 	): Promise<AirtableRecord[]> {
 		const response = await this.fetchFromAPI(
-			`/v0/${baseId}/${tableId}`,
+			`/v0/${baseId}/${encodeURIComponent(tableId)}`,
 			z.object({records: z.array(AirtableRecordSchema)}),
 			{
 				method: 'PATCH',
@@ -141,7 +141,7 @@ export class AirtableService implements IAirtableService {
 	async deleteRecords(baseId: string, tableId: string, recordIds: string[]): Promise<{id: string}[]> {
 		const queryString = recordIds.map((id) => `records[]=${id}`).join('&');
 		const response = await this.fetchFromAPI(
-			`/v0/${baseId}/${tableId}?${queryString}`,
+			`/v0/${baseId}/${encodeURIComponent(tableId)}?${queryString}`,
 			z.object({records: z.array(z.object({id: z.string(), deleted: z.boolean()}))}),
 			{
 				method: 'DELETE',
@@ -167,7 +167,7 @@ export class AirtableService implements IAirtableService {
 		updates: {name?: string; description?: string},
 	): Promise<Table> {
 		return this.fetchFromAPI(
-			`/v0/meta/bases/${baseId}/tables/${tableId}`,
+			`/v0/meta/bases/${baseId}/tables/${encodeURIComponent(tableId)}`,
 			TableSchema,
 			{
 				method: 'PATCH',
@@ -178,7 +178,7 @@ export class AirtableService implements IAirtableService {
 
 	async createField(baseId: string, tableId: string, field: Omit<Field, 'id'>): Promise<Field> {
 		return this.fetchFromAPI(
-			`/v0/meta/bases/${baseId}/tables/${tableId}/fields`,
+			`/v0/meta/bases/${baseId}/tables/${encodeURIComponent(tableId)}/fields`,
 			FieldSchema,
 			{
 				method: 'POST',
@@ -194,7 +194,7 @@ export class AirtableService implements IAirtableService {
 		updates: {name?: string; description?: string},
 	): Promise<Field> {
 		return this.fetchFromAPI(
-			`/v0/meta/bases/${baseId}/tables/${tableId}/fields/${fieldId}`,
+			`/v0/meta/bases/${baseId}/tables/${encodeURIComponent(tableId)}/fields/${fieldId}`,
 			FieldSchema,
 			{
 				method: 'PATCH',
@@ -240,7 +240,7 @@ export class AirtableService implements IAirtableService {
 		}
 
 		return this.fetchFromAPI(
-			`/v0/${baseId}/${tableId}/${recordId}/comments`,
+			`/v0/${baseId}/${encodeURIComponent(tableId)}/${recordId}/comments`,
 			CommentSchema,
 			{
 				method: 'POST',
@@ -266,7 +266,7 @@ export class AirtableService implements IAirtableService {
 		}
 
 		const queryString = queryParams.toString();
-		const endpoint = `/v0/${baseId}/${tableId}/${recordId}/comments${queryString ? `?${queryString}` : ''}`;
+		const endpoint = `/v0/${baseId}/${encodeURIComponent(tableId)}/${recordId}/comments${queryString ? `?${queryString}` : ''}`;
 
 		return this.fetchFromAPI(endpoint, ListCommentsResponseSchema);
 	}
