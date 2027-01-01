@@ -12,7 +12,7 @@ import {
 	ListBasesResponseSchema,
 	BaseSchemaResponseSchema,
 	TableSchema,
-	FieldSchema,
+	FieldResponseSchema,
 	CommentSchema,
 	ListCommentsResponseSchema,
 	AirtableRecordSchema,
@@ -176,10 +176,10 @@ export class AirtableService implements IAirtableService {
 		);
 	}
 
-	async createField(baseId: string, tableId: string, field: Omit<Field, 'id'>): Promise<Field> {
+	async createField(baseId: string, tableId: string, field: Omit<Field, 'id'>): Promise<Field & {id: string}> {
 		return this.fetchFromAPI(
 			`/v0/meta/bases/${baseId}/tables/${encodeURIComponent(tableId)}/fields`,
-			FieldSchema,
+			FieldResponseSchema,
 			{
 				method: 'POST',
 				body: JSON.stringify(field),
@@ -192,10 +192,10 @@ export class AirtableService implements IAirtableService {
 		tableId: string,
 		fieldId: string,
 		updates: {name?: string; description?: string},
-	): Promise<Field> {
+	): Promise<Field & {id: string}> {
 		return this.fetchFromAPI(
 			`/v0/meta/bases/${baseId}/tables/${encodeURIComponent(tableId)}/fields/${fieldId}`,
-			FieldSchema,
+			FieldResponseSchema,
 			{
 				method: 'PATCH',
 				body: JSON.stringify(updates),
