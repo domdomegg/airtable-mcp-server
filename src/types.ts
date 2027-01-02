@@ -378,6 +378,9 @@ export const FieldSchema = z.object({
 	}),
 ])).describe('The config of a field. NB: Formula fields cannot be created with this MCP due to a limitation in the Airtable API.');
 
+// A field as Airtable returns it. FieldSchema alone drops the ID of some field types.
+export const FieldResponseSchema = FieldSchema.and(z.object({id: z.string()}));
+
 export const ViewSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -389,7 +392,7 @@ export const TableSchema = z.object({
 	name: z.string(),
 	description: z.string().optional(),
 	primaryFieldId: z.string(),
-	fields: z.array(FieldSchema.and(z.object({id: z.string()}))),
+	fields: z.array(FieldResponseSchema),
 	views: z.array(ViewSchema),
 });
 
