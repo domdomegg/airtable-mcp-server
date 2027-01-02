@@ -181,6 +181,71 @@ describe('AirtableMCPServer', () => {
 			expect(listed).toEqual(registered);
 		});
 
+		test('create_field and create_table advertise the options of each field type', async () => {
+			const response = await sendRequest({
+				jsonrpc: '2.0',
+				id: '1',
+				method: 'tools/list',
+				params: {},
+			});
+
+			const inputSchema = (name: string) => (response.result.tools as Tool[]).find((t) => t.name === name)?.inputSchema;
+			const field = {
+				type: 'object',
+				required: ['name', 'type'],
+				anyOf: expect.arrayContaining([
+					{
+						type: 'object',
+						properties: {
+							type: {type: 'string', enum: ['number', 'percent']},
+							options: {
+								type: 'object',
+								properties: {precision: {type: 'number', description: expect.any(String)}},
+								required: ['precision'],
+							},
+						},
+						required: ['type', 'options'],
+					},
+					// Lets clients that check arguments against the schema send types that aren't listed
+					{
+						type: 'object',
+						properties: {type: {type: 'string'}},
+						required: ['type'],
+						description: expect.any(String),
+					},
+				]),
+			};
+
+			expect(inputSchema('create_field')).toMatchObject({type: 'object', properties: {nested: {properties: {field}}}});
+			expect(inputSchema('create_table')).toMatchObject({type: 'object', properties: {fields: {type: 'array', items: field}}});
+			expect(JSON.stringify(response.result.tools)).not.toContain('$ref');
+		});
+
+		test.each([
+			['an unlisted type', {
+				name: 'A', type: 'someFutureType', options: {anything: [1]}, newKey: true,
+			}],
+			['a listed type with unlisted options', {
+				name: 'A', type: 'singleSelect', options: {choices: [{id: 'sel1', name: 'B', newKey: 1}], newKey: 1},
+			}],
+			['a type with options it does not normally have', {name: 'A', type: 'barcode', options: {newKey: 1}}],
+			['missing options', {name: 'A', type: 'number'}],
+			['invalid options', {name: 'A', type: 'checkbox', options: {icon: 'newIcon'}}],
+		])('create_field and create_table pass on %s unchanged', async (_, field) => {
+			const call = async (name: string, args: Record<string, unknown>) => sendRequest({
+				jsonrpc: '2.0',
+				id: '1',
+				method: 'tools/call',
+				params: {name, arguments: args},
+			});
+
+			await call('create_field', {baseId: 'base1', tableId: 'tbl1', nested: {field}});
+			await call('create_table', {baseId: 'base1', name: 'Table', fields: [field]});
+
+			expect(mockAirtableService.createField).toHaveBeenCalledWith('base1', 'tbl1', field);
+			expect(mockAirtableService.createTable).toHaveBeenCalledWith('base1', 'Table', [field], undefined);
+		});
+
 		test('handles list_records tool call', async () => {
 			const response = await sendRequest({
 				jsonrpc: '2.0',

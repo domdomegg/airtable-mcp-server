@@ -1,7 +1,7 @@
 import type {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {z} from 'zod';
 import type {ToolContext} from './types.js';
-import {tableId} from './schemas.js';
+import {fieldDefinition, tableId} from './schemas.js';
 import {jsonResult} from '../utils/response.js';
 
 const outputSchema = z.object({
@@ -17,7 +17,7 @@ export function registerCreateField(server: McpServer, ctx: ToolContext): void {
 			inputSchema: {
 				...tableId,
 				nested: z.object({
-					field: z.record(z.string(), z.unknown()).describe('Field definition'),
+					field: fieldDefinition,
 				}),
 			},
 			outputSchema,

@@ -1,7 +1,7 @@
 import type {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {z} from 'zod';
 import type {ToolContext} from './types.js';
-import {baseId} from './schemas.js';
+import {baseId, fieldDefinition} from './schemas.js';
 import {jsonResult} from '../utils/response.js';
 
 const outputSchema = z.object({
@@ -17,7 +17,9 @@ export function registerCreateTable(server: McpServer, ctx: ToolContext): void {
 			inputSchema: {
 				...baseId,
 				name: z.string().describe('The name of the table'),
-				fields: z.array(z.record(z.string(), z.unknown())).describe('Array of field definitions'),
+				fields: z.array(fieldDefinition).describe(`Table fields. Rules:
+- At least one field must be specified.
+- The primary (first) field must be one of: single line text, long text, date, phone number, email, URL, number, currency, percent, duration, formula, barcode.`),
 				description: z.string().optional().describe('Optional description for the table'),
 			},
 			outputSchema,
@@ -30,7 +32,7 @@ export function registerCreateTable(server: McpServer, ctx: ToolContext): void {
 			const table = await ctx.airtableService.createTable(
 				args.baseId,
 				args.name,
-				args.fields as {name: string; type: string}[],
+				args.fields,
 				args.description,
 			);
 			return jsonResult(outputSchema.parse({table}));
