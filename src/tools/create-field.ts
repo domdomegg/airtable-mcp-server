@@ -30,7 +30,7 @@ export function registerCreateField(server: McpServer, ctx: ToolContext): void {
 			const field = await ctx.airtableService.createField(
 				args.baseId,
 				args.tableId,
-				args.nested.field,
+				args.nested.field as {name: string; type: string},
 			);
 			return jsonResult(outputSchema.parse({field}));
 		},
